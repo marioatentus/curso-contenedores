@@ -1,0 +1,60 @@
+name: curso-contenedores
+services:
+  db-app:
+    image: postgres:18          # Imagen del servicio. Si no existe localmente, Compose la descarga del registro (Docker Hub o la URL indicada).
+    restart: always             # Reinicia el contenedor si se detiene por error o al reiniciar Docker. Un "docker stop" manual se respeta hasta que Docker se reinicia (para respetarlo siempre: unless-stopped).
+    volumes:
+      - db_data:/var/lib/postgresql   # Volumen nombrado para persistir los datos de Postgres. Desde Postgres 18 se monta en /var/lib/postgresql (antes era .../data). Usa el volumen declarado abajo.
+    environment:                # Variables de entorno del contenedor. Postgres las usa para crear el usuario, la clave y la BBDD en el primer arranque.
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    healthcheck:                # Define cómo verificar que el servicio está sano. Si falla, queda "unhealthy" (no se reinicia solo); lo usa depends_on del backend.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]  # Comando de verificación: pg_isready comprueba si Postgres acepta conexiones.
+      interval: 10s             # Cada cuánto se ejecuta el healthcheck.
+      timeout: 5s               # Cuánto espera la respuesta de cada intento.
+      retries: 10               # Fallos seguidos antes de marcarlo "unhealthy".
+      start_period: 20s         # Tiempo de gracia inicial: los fallos en este periodo no cuentan.
+    deploy:                     # Recursos asignados al servicio.
+      resources:
+        limits:                 # Máximo que puede usar.
+          cpus: '6'             # Hasta 6 CPUs.
+          memory: 512M          # Hasta 512 MB de RAM. Si lo supera, Docker mata el contenedor (OOM).
+        reservations:           # Mínimo garantizado (puede usar menos si no lo necesita).
+          cpus: '2'             # Reserva 2 CPUs.
+          memory: 256M          # Reserva 256 MB de RAM.
+    networks:
+      - app-network             # Red a la que se conecta (la misma del backend, para que se comuniquen).
+  backend:
+    image: curso-contenedores   # Imagen del servicio. Si no existe localmente, Compose intenta descargarla del registro.
+    restart: always             # Reinicia el contenedor si se detiene por error o al reiniciar Docker.
+    ports:
+      - "13001:3001"            # Mapeo "host:contenedor": el 13001 del host apunta al 3001 donde escucha la app.
+    networks:
+      - app-network             # Red compartida con db-app. Dentro de ella, el backend llega a la BBDD usando el nombre "db-app" como host.
+#     - app-network2            # Un servicio puede conectarse a más de una red.
+    environment:                # Variables de entorno del contenedor.
+      ENABLE_DB: ${ENABLE_DB:-false}         # Habilita la conexión a la BBDD en la app. Si no esta definido en el .env, toma false por defecto.
+      DB_HOST: db-app            # Host de la BBDD: el nombre del servicio de Postgres en Compose (no es localhost ni la IP del contenedor).
+      DB_PORT: ${DB_PORT}               # Puerto de la BBDD (Postgres escucha en 5432).
+      DB_USERNAME: ${POSTGRES_USER}         # Usuario de la BBDD (el mismo que se creó en db-app).
+      DB_PASSWORD: ${POSTGRES_PASSWORD}  # Clave de la BBDD (la misma que se creó en db-app).
+      DB_NAME: ${POSTGRES_DB}           # Nombre de la BBDD (la misma que se creó.
+    depends_on:
+      db-app:                   # El backend depende de db-app: Compose inicia db-app primero.
+        condition: service_healthy   # Espera a que db-app esté "healthy" antes de iniciar el backend.
+    deploy:                     # Recursos asignados al servicio.
+      resources:
+        limits:                 # Máximo que puede usar.
+          cpus: '1'             # Hasta 1 CPUs.
+          memory: 256M          # Hasta 256 MB de RAM. Si lo supera, Docker mata el contenedor (OOM).
+        reservations:           # Mínimo garantizado (puede usar menos si no lo necesita).
+          cpus: '1'             # Reserva 1 CPU.
+          memory: 128M          # Reserva 128 MB de RAM.
+networks:
+  app-network:
+    driver: bridge              # Red bridge (por defecto): los contenedores de la misma red se comunican entre sí y pueden salir a Internet.
+# app-network2:
+#   driver: bridge
+volumes:
+  db_data:                      # Volumen nombrado que persiste los datos de Postgres aunque se elimine el contenedor.

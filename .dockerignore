@@ -1,5 +1,20 @@
+#El .dockerignore le indica a Docker qué archivos y carpetas dejar fuera del contexto de build. Lo que aparece en él no se envía al motor de Docker, así que 
+#ningún COPY o ADD puede incluirlo en la imagen.
+#Se busca:
+#1.- Builds más rápidos: no se envían carpetas pesadas como node_modules/ o .git/.
+#2.- Imágenes más limpias y correctas: no entran archivos locales que deben generarse dentro del contenedor, como dependencias compiladas para Windows/WSL o un dist/ viejo.
+#3.- Seguridad: evita que secretos como .env, claves o credenciales terminen dentro de la imagen.
+
+
+
+# Dependencias locales: no se copian, se reinstalan dentro de la imagen con pnpm install
 node_modules/
+
+# Build local: no se copia, se genera dentro del contenedor si hace falta
 dist/
+
 Dockerfile
+
 .dockerignore
+
 README.md

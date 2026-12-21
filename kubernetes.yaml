@@ -1,0 +1,162 @@
+apiVersion: v1                # Versión de la API de Kubernetes para este tipo de recurso.
+kind: Namespace               # Tipo de recurso a crear. Definición del namespace curso-contenedores.
+metadata:                     # Datos que identifican al recurso.
+  name: curso-contenedores    # Nombre del namespace.
+  labels:                     # Etiquetas clave: valor para identificar, filtrar y agrupar recursos.
+    app: curso-contenedores   # Etiqueta que identifica a qué app pertenece.
+
+---
+
+apiVersion: v1                # Versión de la API de Kubernetes para este tipo de recurso.
+kind: ConfigMap               # Tipo de recurso: configuración NO sensible de la app, separada de la imagen.
+metadata:                     # Datos que identifican al recurso.
+  name: curso-contenedores-config # Nombre del ConfigMap.
+  namespace: curso-contenedores   # Debe estar en el mismo namespace del deployment; si no, los pods no lo encuentran.
+data:                         # Pares clave: valor. Todos los valores son strings (números y booleanos entre comillas).
+  AMBIENTE: develop           # Modo de ejecución de la app (el valor debe ser uno que la app reconozca).
+  DB_HOST: curso-contenedores-postgres # Host de la BBDD: nombre del Service de Postgres dentro del clúster (*).
+  DB_USERNAME: pguser-app     # Usuario de la BBDD.
+  DB_NAME: cursodb            # Nombre de la BBDD.
+  DB_PORT: "5432"             # Puerto de la BBDD (Postgres usa 5432 por defecto).
+  ENABLE_DB: "true"          # Habilita ("true") o deshabilita ("false") la conexión de la app a la BBDD. Se conecta a la BBDD que diga el DB_HOST (*)-
+
+---
+
+apiVersion: v1                # Versión de la API de Kubernetes para este tipo de recurso.
+kind: Secret                  # Tipo de recurso: datos sensibles (claves, tokens). Se guardan aparte del ConfigMap.
+metadata:                     # Datos que identifican al recurso.
+  name: curso-contenedores-secret # Nombre del Secret.
+  namespace: curso-contenedores   # Mismo namespace del deployment.
+type: Opaque                  # Tipo genérico (por defecto): permite guardar cualquier dato clave: valor.
+stringData:                   # Valores en texto plano; Kubernetes los guarda codificados en base64 (codificado, NO cifrado).
+  DB_PASSWORD: pgpassword-app # Clave de la BBDD. Ojo: no subir este archivo con secretos reales a un repositorio.
+
+---
+
+apiVersion: apps/v1           # Versión de la API de Kubernetes para este tipo de recurso.
+kind: Deployment              # Tipo de recurso a crear. Definición de un despliegue.
+metadata:                     # Datos que identifican al recurso.
+  name: curso-contenedores    # Nombre del despliegue.
+  namespace: curso-contenedores # Namespace donde se crea el despliegue. Al definirlo aquí, kubectl apply -f kubernetes.yaml lo crea ahí sin necesidad de -n.
+  labels:                     # Etiquetas clave: valor para identificar, filtrar y agrupar recursos.
+    app: curso-contenedores   # Etiqueta de la app. Sirve para filtrar, por ejemplo: kubectl get deployment -l app=curso-contenedores.
+spec:                         # Especificaciones del despliegue.
+  replicas: 5                 # Número de pods (réplicas). Se puede escalar con: kubectl scale deployment curso-contenedores --replicas=N.
+  selector:                   # Selector para identificar los pods que pertenecen a este despliegue.
+    matchLabels:              # Etiquetas que deben tener los pods para ser controlados por el despliegue.
+      app: curso-contenedores # Debe coincidir con las etiquetas del template.
+  template:                   # Plantilla con la que el despliegue crea cada pod.
+    metadata:                 # Datos que identifican al pod.
+      labels:                 # Etiquetas de los pods creados.
+        app: curso-contenedores # Etiqueta que usan el selector del deployment y el del service para encontrar los pods.
+    spec:                     # Especificaciones de los pods.
+      containers:             # Lista de contenedores que se ejecutarán en el pod.
+        - name: bootcamp-react # Nombre del contenedor. Debe ser único dentro del pod.
+          image: carlosmarind/curso-contenedores:latest # Imagen del contenedor, de Docker Hub o de un registro privado.
+          #imagePullPolicy: Always # Descarga la imagen del registro cada vez que se crea un pod, para usar siempre la última versión del tag.
+          imagePullPolicy: IfNotPresent 
+          ports:              # Puertos del contenedor.
+            - containerPort: 3000 # Puerto donde escucha la app dentro del contenedor (informativo; el acceso estable se da mediante el Service).
+          env:                # Variables de entorno del contenedor. Se inyectan al iniciar, sin recompilar la imagen.
+            - name: PORT      # Puerto de escucha de la app (leído en app.config.ts; por defecto 3001).
+              value: "3000"   # Valor fijo. Siempre como string. Debe coincidir con containerPort, probes y targetPort.
+            - name: AMBIENTE  # Variable cuyo valor viene de un ConfigMap. (Para un valor fijo se usaría: value: "dev")
+              valueFrom:      # Indica que el valor no es fijo, sino que viene de otro recurso.
+                configMapKeyRef:                  # Referencia a una clave de un ConfigMap.
+                  name: curso-contenedores-config # Nombre del ConfigMap.
+                  key: AMBIENTE                   # Clave del ConfigMap cuyo valor se asigna a esta variable.
+            - name: DB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: curso-contenedores-config
+                  key: DB_HOST
+            - name: DB_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: curso-contenedores-config
+                  key: DB_PORT
+            - name: DB_USERNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: curso-contenedores-config
+                  key: DB_USERNAME
+            - name: DB_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: curso-contenedores-config
+                  key: DB_NAME
+            - name: ENABLE_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: curso-contenedores-config
+                  key: ENABLE_DB
+            - name: DB_PASSWORD
+              valueFrom:      # El valor viene de un Secret (no de un ConfigMap).
+                secretKeyRef:                     # Referencia a una clave de un Secret.
+                  name: curso-contenedores-secret # Nombre del Secret.
+                  key: DB_PASSWORD                # Clave del Secret cuyo valor se asigna a esta variable.
+          resources:          # Recursos del contenedor. Opcional, pero recomendado: sin límites, un pod puede consumir un nodo entero.
+            requests:         # Mínimo reservado. El scheduler lo usa para elegir un nodo con capacidad suficiente.
+              cpu: "100m"     # 100 milicores = 0,1 CPU (1000m = 1 CPU).
+              memory: "128Mi" # 128 MiB de RAM (1024Mi = 1Gi).
+            limits:           # Máximo que puede usar el contenedor.
+              cpu: "500m"     # Hasta 0,5 CPU. Si intenta usar más, se le restringe (throttling); no se reinicia.
+              memory: "256Mi" # Hasta 256 MiB. Si lo supera, el contenedor se mata (OOMKilled) y se reinicia.
+          readinessProbe:     # ¿Está listo para recibir tráfico? Se ejecuta durante TODA la vida del pod. Si falla, el pod sale del Service (no recibe tráfico) pero no se reinicia.
+            httpGet:          # Verificación mediante una petición HTTP GET.
+              path: /health/ready # Endpoint de la app que indica si está lista.
+              port: 3000      # Puerto del contenedor.
+            initialDelaySeconds: 10 # Espera antes del primer chequeo.
+            periodSeconds: 10       # Intervalo entre chequeos.
+            timeoutSeconds: 3       # Tiempo máximo de espera de la respuesta.
+            failureThreshold: 3     # Fallos consecutivos para marcarlo "no listo".
+          livenessProbe:      # ¿Sigue vivo? Se ejecuta periódicamente. Si falla, Kubernetes reinicia el contenedor.
+            httpGet:          # Verificación mediante una petición HTTP GET.
+              path: /health/live # Endpoint de la app que indica si está viva.
+              port: 3000      # Puerto del contenedor.
+            initialDelaySeconds: 20 # Espera antes del primer chequeo.
+            periodSeconds: 20       # Intervalo entre chequeos.
+            timeoutSeconds: 5       # Tiempo máximo de espera de la respuesta.
+            failureThreshold: 6     # Fallos consecutivos para reiniciar el contenedor.
+
+---
+
+apiVersion: v1                # Versión de la API de Kubernetes para este tipo de recurso.
+kind: Service                 # Tipo de recurso a crear. Definición de un servicio.
+metadata:                     # Datos que identifican al recurso.
+  name: curso-contenedores    # Nombre del servicio; también es su nombre DNS dentro del clúster.
+  namespace: curso-contenedores # Namespace del servicio (el mismo del deployment).
+  labels:                     # Etiquetas clave: valor para identificar, filtrar y agrupar recursos.
+    app: curso-contenedores   # Etiqueta que identifica a qué app pertenece.
+spec:                         # Especificaciones del servicio.
+  type: ClusterIP             # Tipo de servicio (por defecto): solo accesible dentro del clúster. NodePort o LoadBalancer lo exponen fuera.
+  selector:                   # Selector: el servicio envía tráfico a los pods con estas etiquetas.
+    app: curso-contenedores   # Debe coincidir con la etiqueta del template del deployment.
+  ports:                      # Lista de puertos del servicio.
+    - name: http              # Nombre del puerto (opcional; obligatorio si hay más de uno).
+      port: 80                # Puerto donde escucha el servicio. Accesible desde cualquier pod del clúster.
+      targetPort: 3000        # Puerto del contenedor al que se reenvía el tráfico (containerPort): 80 --> 3000.
+
+---
+                                        # Navegador → http://app.local → Controlador Ingress NGINX → Service curso-contenedores:80 → Pods :3000.
+                                        # El service balancea el trafico entre los pods.
+apiVersion: networking.k8s.io/v1        # Grupo y versión de la API de Kubernetes que define el recurso Ingress.
+kind: Ingress                           # Tipo de recurso: reglas para enrutar tráfico HTTP/HTTPS desde fuera del clúster hacia Services internos.
+metadata:                               # Datos que identifican al recurso.
+  name: curso-contenedores              # Nombre del Ingress.
+  namespace: curso-contenedores         # Namespace donde vive. Debe ser el mismo del Service al que apunta.
+  labels:                               # Etiquetas para identificar, filtrar y agrupar recursos.
+    app: curso-contenedores             # Etiqueta de la app.
+spec:                                   # Especificación del Ingress: cómo se enruta el tráfico.
+  ingressClassName: nginx               # Controlador Ingress que procesa estas reglas (aquí, Ingress NGINX). Debe estar instalado en el clúster.
+  rules:                                # Lista de reglas de enrutamiento.
+    - host: app.local                   # Dominio de la petición. Solo aplica a solicitudes dirigidas a app.local (requiere entrada en el archivo hosts o DNS).
+      http:                             # Reglas para tráfico HTTP de ese host.
+        paths:                          # Lista de rutas (URLs) y su destino.
+          - pathType: Prefix            # Tipo de coincidencia: Prefix = toda URL que empiece con el path. (Exact = coincidencia exacta.)
+            path: /                     # Ruta a coincidir. "/" con Prefix captura todas las URLs del host.
+            backend:                    # Destino al que se envía el tráfico que cumple la regla.
+              service:                  # El destino es un Service de Kubernetes.
+                name: curso-contenedores # Nombre del Service destino (en el mismo namespace).
+                port:                   # Puerto del Service destino.
+                  number: 80            # Puerto del Service (port: 80), que reenvía a los pods en targetPort 3000. Ver definicion del recurso del tipo servicio.

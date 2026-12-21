@@ -1,0 +1,117 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: curso-contenedores-postgres
+  namespace: curso-contenedores
+  labels:
+    app: curso-contenedores-postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: curso-contenedores-postgres
+  template:
+    metadata:
+      labels:
+        app: curso-contenedores-postgres
+    spec:                                       # Definicion del contenedor.
+      containers:
+        - name: postgres
+          image: postgres:18                    # Imagen de postgres de docker hub.
+          imagePullPolicy: Always                # Siempre descargar la imagen.
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: curso-contenedores-config   # Saca el valor del configMap del archivo kubernetes.yaml
+                  key: DB_USERNAME
+
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: curso-contenedores-config   # Saca el valor del configMap del archivo kubernetes.yaml
+                  key: DB_NAME
+
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: curso-contenedores-secret 
+                  key: DB_PASSWORD
+
+          resources:          # Recursos del contenedor. Opcional, pero recomendado: sin límites, un pod puede consumir un nodo entero.
+            requests:         # Mínimo reservado. El scheduler lo usa para elegir un nodo con capacidad suficiente.
+              cpu: "100m"     # 100 milicores = 0,1 CPU (1000m = 1 CPU).
+              memory: "128Mi" # 128 MiB de RAM (1024Mi = 1Gi).
+            limits:           # Máximo que puede usar el contenedor.
+              cpu: "500m"     # Hasta 0,5 CPU. Si intenta usar más, se le restringe (throttling); no se reinicia.
+              memory: "512Mi" # Hasta 256 MiB. Si lo supera, el contenedor se mata (OOMKilled) y se reinicia.
+
+          readinessProbe:     # ¿Está listo para recibir conexiones? Se ejecuta al inicio del pod. Si falla, el pod sale del Service pero no se reinicia.
+            exec:             # Verificación mediante ejecucion de comando en pod.
+              command: 
+                - sh          # Ejecucion de shell.
+                - -c          # Parametro del comando sh indicando que se ejecutara comando.
+                - pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"   # Comando de health check.
+            initialDelaySeconds: 5 # Espera antes del primer chequeo.
+            periodSeconds: 5       # Intervalo entre chequeos.
+            timeoutSeconds: 3       # Tiempo máximo de espera de la respuesta.
+            failureThreshold: 3     # Fallos consecutivos para marcarlo "no listo".
+
+
+          livenessProbe:      # Se ejecuta periódicamente. Si falla, Kubernetes reinicia el contenedor.
+            exec:             # Verificación mediante ejecucion de comando en pod.
+              command: 
+                - sh          # Ejecucion de shell.
+                - -c          # Parametro del comando sh indicando que se ejecutara comando.
+                - pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"   # Comando de health check.
+            initialDelaySeconds: 30 # Espera antes del primer chequeo. Se lanza post inicio de la BBDD.
+            periodSeconds: 10       # Intervalo entre chequeos.
+            timeoutSeconds: 5       # Tiempo máximo de espera de la respuesta.
+            failureThreshold: 10     # Fallos consecutivos para reiniciar el contenedor.
+
+          volumeMounts:
+            - name: postgres-storage              # El path de postgres se monta en este volumen (*).
+              mountPath: /var/lib/postgresql      # Donde el contenedor de postgres guarda sus datos.
+
+
+      volumes: 
+        - name: postgres-storage                # Nombre del volumen. Se vincula con el nombre de la carpeta de postgres que se monta (*).
+          persistentVolumeClaim:
+            claimName: curso-contenedores-postgres-pvc   #Asociacion del volumen a un volume claim.
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: curso-contenedores-postgres       # NOmbre del servicio que debe estar creado en DNS.
+  namespace: curso-contenedores
+  labels:
+    app: curso-contenedores
+spec:
+  type: ClusterIP
+  selector:
+    app: curso-contenedores-postgres    # Etiqueta DNS por la cual va a redirigir el trafico al pod.
+  ports:
+    - name: postgres
+      port: 5432                        # Aqui entra la conexion al servicio.
+      targetPort: 5432                  # Puerto de los pods.
+        
+---
+apiVersion: v1                         # Definicion del volumen de almacenamiento persistente.
+kind: PersistentVolumeClaim             # PVC. Busca el storage class por defecto.
+metadata:
+  name: curso-contenedores-postgres-pvc
+  namespace: curso-contenedores         # Donde pertenece el PVC.
+spec:
+  accessModes: 
+    - ReadWriteOnce                     # Se lee y escribe de un pod a la vez. Hay otros modos. Compatible con host path.
+    #- ReadOnlyMany
+    #- ReadWriteMany
+    #- ReadWriteOncePod
+
+  resources:
+    requests:
+      storage: 1G
+
