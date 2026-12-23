@@ -1,43 +1,45 @@
 pipeline {
-//    agent any                               // Dónde se ejecuta: cualquier agente (nodo) disponible de Jenkins. Se usa kubernetes al ser any. Podria ser dockers.
+//    agent any                             // Cualquier agente disponible de Jenkins. Se reemplazó por un pod de Kubernetes.
     agent {
-        kubernetes {
+        kubernetes {                        // El agente es un pod de Kubernetes que Jenkins crea para este build.
             yaml '''
 apiVersion: v1
-kind: pod
+kind: Pod
 spec:
-    containers:                             //2 contenedores dentro del pod complementarios al agente Jenkins.
-        - name: herramientas
-          image: alpine:3.23
-        - name: node-tools                  // (*).
-          image: node:24
+  containers:                     # Contenedores adicionales al contenedor del agente Jenkins (jnlp).
+    - name: herramientas
+      image: alpine:3.23
+      command: ["sleep"]          # Mantiene vivo el contenedor para que Jenkins pueda ejecutar comandos en él.
+      args: ["infinity"]
+    - name: node-tools            # Contenedor con Node.js, usado en el Tercer paso.
+      image: node:24
+      command: ["sleep"]
+      args: ["infinity"]
 '''
         }
-
     }
+
     stages {                                // Lista de etapas del pipeline, ejecutadas en orden.
         stage('Primer paso') {              // Etapa: aparece como una columna en la vista del pipeline.
-            steps {                         // Pasos (comandos) que se ejecutan en el contenedor por defecto (agente asignado).
+            steps {                         // Se ejecutan en el contenedor por defecto del agente Jenkins (jnlp).
                 sh 'echo "saludos desde el terminal en mi primer stage de Jenkins"'
                 sh 'echo "saludos otra vez desde el terminal en mi primer stage de Jenkins"'
             }
         }
 
-        stage('Segundo paso') {             // Segunda etapa: se ejecuta solo si la primera terminó bien. Se ejecutan en el contenedor por defecto (agente Jenkins).
+        stage('Segundo paso') {             // Se ejecuta solo si la primera terminó bien. Usa el contenedor por defecto (jnlp).
             steps {
                 sh 'echo "saludos desde el terminal en mi segundo stage de Jenkins"'
                 sh 'echo "saludos otra vez desde el terminal en mi segundo stage de Jenkins"'
             }
         }
-        stage('Tercer paso') {             // Segunda etapa: se ejecuta solo si la primera terminó bien.
+
+        stage('Tercer paso') {              // Tercera etapa: ejecuta comandos dentro del contenedor node-tools.
             steps {
-                    container("node-tools") {           // Tercera etapa: ejecuta comandos en contenedor node-tool (*).
-                        sh "node -v"                    // Comando shell a ejecutar en el contenedor indicado en el paso (*)
-                    }         
+                container('node-tools') {   // Cambia al contenedor node-tools del pod.
+                    sh 'node -v'            // Muestra la versión de Node.js instalada en ese contenedor.
+                }
             }
         }
-
-
-        
     }                                       // Cierre de stages
 }                                           // Cierre de pipeline
