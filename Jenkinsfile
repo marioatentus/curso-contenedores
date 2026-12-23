@@ -7,14 +7,20 @@ apiVersion: v1
 kind: Pod
 spec:
   containers:                     # Contenedores adicionales al contenedor del agente Jenkins (jnlp).
-    - name: herramientas
+    - name: herramientas          # Contenedor 1.
       image: alpine:3.23
-      command: ["sleep"]          # Mantiene vivo el contenedor para que Jenkins pueda ejecutar comandos en él.
-      args: ["infinity"]
-    - name: node-tools            # Contenedor con Node.js, usado en el Tercer paso.
+      #command: ["sleep"]          # Mantiene vivo el contenedor para que Jenkins pueda ejecutar comandos en él.
+      command:                     # Comando para que el contenedor no sea pasajero y termine inmediatamente.
+        - cat
+      tty: true
+      #args: ["infinity"]
+    - name: node-tools            # Contenedor 2 con Node.js, usado en el Tercer paso.
       image: node:24
-      command: ["sleep"]
-      args: ["infinity"]
+      #command: ["sleep"]
+      command:                     # Comando para que el contenedor no sea pasajero y termine inmediatamente.
+        - cat
+      tty: true
+      #args: ["infinity"]
 '''
         }
     }
