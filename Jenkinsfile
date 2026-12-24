@@ -8,10 +8,10 @@ pipeline {
     }
 
     stages {                                // Lista de etapas del pipeline, ejecutadas en orden.
-        stage('Primer paso') {              // Etapa: aparece como una columna en la vista del pipeline.
+        stage('CI - Activacion de pnpm') {              // Etapa: aparece como una columna en la vista del pipeline.
             steps {                         // Se ejecutan en el contenedor por defecto del agente Jenkins (jnlp).
-                sh 'echo "saludos desde el terminal en mi primer stage de Jenkins"'
-                sh 'echo "saludos otra vez desde el terminal en mi primer stage de Jenkins"'
+                sh 'pnpm --version'         // Ejecutar en el contenedor por defecto, la version de pnpm.
+                sh 'node --version'
             }
         }
 
