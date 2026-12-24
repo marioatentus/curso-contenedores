@@ -14,7 +14,7 @@ spec:
         - cat
       tty: true
       #args: ["infinity"]
-    - name: node-tools            # Contenedor 2 con Node.js, usado en el Tercer paso.
+    - name: node-tool            # Contenedor 2 con Node.js, usado en el Tercer paso.
       image: node:24
       #command: ["sleep"]
       command:                     # Comando para que el contenedor no sea pasajero y termine inmediatamente.
@@ -42,7 +42,7 @@ spec:
 
         stage('Tercer paso') {              // Tercera etapa: ejecuta comandos dentro del contenedor node-tools.
             steps {
-                container('node-tools') {   // Cambia al contenedor node-tools del pod.
+                container('node-tool') {   // Cambia al contenedor node-tools del pod.
                     sh 'node -v'            // Muestra la versión de Node.js instalada en ese contenedor.
                 }
             }
