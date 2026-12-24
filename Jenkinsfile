@@ -9,11 +9,16 @@ pipeline {
     }
 
     stages {                                // Lista de etapas del pipeline, ejecutadas en orden.
-        stage('CI - Activacion de pnpm') {              // Etapa: aparece como una columna en la vista del pipeline.
+        stage('CI - Activacion de pnpm') {  // CI, Paso 1 en la construccion de la app.
             steps {                         // Se ejecutan en el contenedor por defecto del agente Jenkins (jnlp).
                 sh 'corepack enable'        // 
                 sh 'pnpm --version'         // Ejecutar en el contenedor por defecto, la version de pnpm.
                 sh 'node --version'
+            }
+        }
+        stage ('CI - Instalacon de dependencias') {   //CI, Paso 2
+            steps{
+                sh 'pnpm install --frozen-lockfile'
             }
         }
     }                                       // Cierre de stages
