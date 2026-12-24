@@ -16,10 +16,16 @@ pipeline {
                 sh 'node --version'
             }
         }
-        stage ('CI - Instalacon de dependencias') {   //CI, Paso 2
+        stage ('CI - Instalacion de dependencias') {   //CI, Paso 2: instalacion dependencias.
             steps{
                 sh 'pnpm install --frozen-lockfile'
             }
         }
+        stage ('CI - Construccion de aplicacion') {   //CI, Paso 3: build.
+            steps{
+                sh 'pnpm build'
+            }
+        }
+
     }                                       // Cierre de stages
 }                                           // Cierre de pipeline
