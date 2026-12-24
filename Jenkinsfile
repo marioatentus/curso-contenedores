@@ -21,6 +21,16 @@ pipeline {
                 sh 'pnpm install --frozen-lockfile'
             }
         }
+        stage ('CI - Lint') {   //CI, Paso 3:  Revisa estilo y errores comunes del código sin ejecutarlo (en NestJS, con ESLint).
+            steps{
+                sh 'pnpm lint'
+            }
+        }
+        stage ('CI - Testing') {   //CI, Paso 4: Testing. Pruebas con el software.
+            steps{
+                sh 'pnpm test'
+            }
+        }
         stage ('CI - Construccion de aplicacion') {   //CI, Paso 3: build.
             steps{
                 sh 'pnpm build'
