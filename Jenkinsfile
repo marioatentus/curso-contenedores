@@ -2,26 +2,8 @@ pipeline {
 //    agent any                             // Cualquier agente disponible de Jenkins. Se reemplazó por un pod de Kubernetes.
     agent {
         kubernetes {                        // El agente es un pod de Kubernetes que Jenkins crea para este build.
-            yaml '''
-apiVersion: v1
-kind: Pod
-spec:
-  containers:                     # Contenedores adicionales al contenedor del agente Jenkins (jnlp).
-    - name: herramientas          # Contenedor 1.
-      image: alpine:3.23
-      #command: ["sleep"]          # Mantiene vivo el contenedor para que Jenkins pueda ejecutar comandos en él.
-      command:                     # Comando para que el contenedor no sea pasajero y termine inmediatamente.
-        - cat
-      tty: true
-      #args: ["infinity"]
-    - name: node-tool            # Contenedor 2 con Node.js, usado en el Tercer paso.
-      image: node:24
-      #command: ["sleep"]
-      command:                     # Comando para que el contenedor no sea pasajero y termine inmediatamente.
-        - cat
-      tty: true
-      #args: ["infinity"]
-'''
+            yamlFile 'agent-node.yaml'      // Nombre del archivo que tendra la definicion del contenedor agente.
+            defaultContainer 'herramientas' // Declaracion del container por defecto, donde se ejecutaran los comandos shell de mas abajo. No es el contenedor del agente de Jenkins.
         }
     }
 
