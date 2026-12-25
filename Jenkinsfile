@@ -40,17 +40,19 @@ pipeline {
             steps {
                 container('buildkit') {                     // Ejecuta en el contenedor con BuildKit.
                     sh 'buildctl-daemonless.sh -v'          // Muestra la versión de BuildKit.
+                    // export va a buscar la variable secret en el path del contenedor buildkit
                     // build: construye la imagen a partir del Dockerfile del repositorio.
                     //   --frontend dockerfile.v0 → interpreta un Dockerfile estándar.
                     //   --local context=.        → contexto de build: la carpeta actual (raíz del repo).
                     //   --local dockerfile=.     → el Dockerfile está en la carpeta actual.
                     //   --output type=image,...  → genera una imagen con ese nombre (sin publicarla: push=false).
                     sh '''
+                        export DOCKER_CONFIG=/docker-config/dockerhub
                         buildctl-daemonless.sh build \
                           --frontend dockerfile.v0 \
                           --local context=. \
                           --local dockerfile=. \
-                          --output type=image,name=marioatentus/curso-contenedores:latest,push=false
+                          --output type=image,name=marioatentus/curso-contenedores:latest,push=true
                     '''
                 }
             }

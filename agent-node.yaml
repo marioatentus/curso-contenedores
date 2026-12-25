@@ -38,3 +38,15 @@ spec:
         limits: 
           cpu: "2000m"            #2 procesadores.
           memory: "2Gi"
+      volumeMounts:
+        - name: regcred-dh
+          mountPath: /docker-config/dockerhub     # Se monta el volumen en esta ruta, en modo solo lectura.
+          readOnly: true
+  volumes:
+    - name: regcred-dh
+      secret:
+        secretName: regcred-dh      # Debe estar creado a traves de la consola bash.
+        items:
+          - key: .dockerconfigjson     # Ver el campo Data que sale al ejecutar # kubectl describe secrets regcred-dh
+            path: config.json       # Donde se monta el archivo del secret.
+
