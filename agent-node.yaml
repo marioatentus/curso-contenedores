@@ -21,11 +21,11 @@ spec:
       tty: true
       resources:
         requests:
-          cpu: "100m"
-          memory: "128Mi"
-        limits: 
-          cpu: "1000m"
+          cpu: "500m"
           memory: "512Mi"
+        limits: 
+          cpu: "2000m"
+          memory: "2Gi"
     - name: buildkit             # Contenedor con herramientas de construccion docker.
       image: moby/buildkit:rootless # Los procesos que se ejecuten no se lanzan como root.
       command:                     # Comando para que el contenedor no sea pasajero y termine inmediatamente.
