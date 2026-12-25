@@ -5,7 +5,7 @@ spec:
     - name: herramientas          # Contenedor por defecto segun JenkinsFile.
       image: alpine:3.23
       command:                     # Comando para que el contenedor no sea pasajero y termine inmediatamente.
-        - cat
+        - catclear
       tty: true
       resources:                  # Definicion de recursos del contenedor.
         requests:

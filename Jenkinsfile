@@ -3,9 +3,16 @@ pipeline {
     agent {
         kubernetes {                        // El agente es un pod de Kubernetes que Jenkins crea para este build.
             defaultContainer 'node-tool'    // Declaracion del container por defecto, donde se ejecutaran los comandos shell de mas abajo. No es el contenedor del agente de Jenkins.
-            yamlFile 'agent-node.yaml'      // Nombre del archivo que tendra la definicion del contenedor agente.
+            yamlFile 'agent-node.yaml'      // Nombre del archivo que tendra la definicion del pod y contenedores del agente Jenkins.
 
         }
+    }
+    // Variables de ambiente para ir taggeando las versiones de imagenes a descargar para los kubernetes.
+    environment{
+        // Nombre de la imagen. Repositorio de destino en Docker Hub sin etiqueta.
+        DH_REPO = 'marioantonioramirezcaceres/curso-contenedores'
+        // Namespace de la aplicacion que se actualizara durante el despliegue.
+        K8S_NAMESPACE ='curso-contenedores'
     }
 
     stages {                                // Lista de etapas del pipeline, ejecutadas en orden.
@@ -47,12 +54,14 @@ pipeline {
                     //   --local dockerfile=.     → el Dockerfile está en la carpeta actual.
                     //   --output type=image,...  → genera una imagen con ese nombre (sin publicarla: push=false).
                     sh '''
+                        IMAGE_TAG="${GIT_COMMIT:0:7}"
                         export DOCKER_CONFIG=/docker-config/dockerhub
+
                         buildctl-daemonless.sh build \
                           --frontend dockerfile.v0 \
                           --local context=. \
                           --local dockerfile=. \
-                          --output type=image,name=marioantonioramirezcaceres/curso-contenedores:latest,push=true
+                          --output type=image,"name=${DH_REPO}:${IMAGE_TAG}",push=true
                     '''
                 }
             }
