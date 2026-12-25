@@ -43,7 +43,7 @@ pipeline {
                     sh '''
                     'buildctl-daemonless.sh build \
                     --frontend dockerfile.v0 \              // Construir imsgen basada en formato docker.
-                    --local context=.                       // Contexto esta en la carpeta actual.
+                    --local context=. \                      // Contexto esta en la carpeta actual.
                     --local dockerfile=. \                    // Dockerfile esta en la carpeta actal.
                     --output type=image,"name=marioatentus/curso-contenedores:latest"
                     '''
