@@ -21,7 +21,7 @@ pipeline {
                 sh 'pnpm install --frozen-lockfile'
             }
         }
-        stage ('CI - Ejecucuion de Linter') {   //CI, Paso 3:  Revisa estilo y errores comunes del código sin ejecutarlo (en NestJS, con ESLint).
+        stage ('CI - Ejecucion de Linter') {   //CI, Paso 3:  Revisa estilo y errores comunes del código sin ejecutarlo (en NestJS, con ESLint).
             steps{
                 sh 'pnpm lint'
             }
