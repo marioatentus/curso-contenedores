@@ -42,6 +42,18 @@ spec:
         - name: regcred-dh
           mountPath: /docker-config/dockerhub     # Se monta el volumen en esta ruta, en modo solo lectura.
           readOnly: true
+    - name: kubectl-tool          # Contenedor que ejecuta kubectl para el CD.
+      image: alpine/k8s:1.36.1    # Imagen con soporte kubectl.
+      command:                     # Comando para que el contenedor no sea pasajero y termine inmediatamente.
+        - cat
+      tty: true                   # Truco para que el contenedor quede en ejecucion y no se muera.
+      resources:
+        requests:
+          cpu: "500m"
+          memory: "256Mi"
+        limits: 
+          cpu: "1000m"            #1 procesadores.
+          memory: "1Gi"
   volumes:
     - name: regcred-dh
       secret:
