@@ -21,21 +21,29 @@ pipeline {
                 sh 'pnpm install --frozen-lockfile'
             }
         }
-        stage ('CI - Lint') {   //CI, Paso 3:  Revisa estilo y errores comunes del código sin ejecutarlo (en NestJS, con ESLint).
+        stage ('CI - Ejecucuion de Linter') {   //CI, Paso 3:  Revisa estilo y errores comunes del código sin ejecutarlo (en NestJS, con ESLint).
             steps{
                 sh 'pnpm lint'
             }
         }
-        stage ('CI - Testing') {   //CI, Paso 4: Testing. Pruebas con el software.
+        stage ('CI - Ejecucion de Testing') {   //CI, Paso 4: Testing. Pruebas con el software.
             steps{
                 sh 'pnpm test'
             }
         }
-        stage ('CI - Construccion de aplicacion') {   //CI, Paso 3: build.
+        stage ('CI - Construccion de aplicacion') {   //CI, Paso 5: Build.
             steps{
                 sh 'pnpm build'
             }
         }
+        stage ('CD - Construccion de imagen y delivery') {  //CD, Paso 6: Construccion de la imagen.
+            steps{
+                container("buildkit"){
+                    sh 'buildctl-daemonless.sh -v'
 
+                }
+            }
+
+        }
     }                                       // Cierre de stages
 }                                           // Cierre de pipeline

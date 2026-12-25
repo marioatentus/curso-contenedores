@@ -26,3 +26,15 @@ spec:
         limits: 
           cpu: "1000m"
           memory: "512Mi"
+    - name: buildkit             # Contenedor con herramientas de construccion docker.
+      image: moby/buildkit:rootless # Los procesos que se ejecuten no se lanzan como root.
+      command:                     # Comando para que el contenedor no sea pasajero y termine inmediatamente.
+        - cat
+      tty: true                   # Truco para que el contenedor quede en ejecucion y no se muera.
+      resources:
+        requests:
+          cpu: "500m"
+          memory: "256Mi"
+        limits: 
+          cpu: "2000m"            #2 procesadores.
+          memory: "2Gi"
