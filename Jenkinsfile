@@ -69,11 +69,11 @@ pipeline {
         stage('CD - Despliegue continuo') {
             steps{
                 container('kubectl-tool'){
-                    withKubeConfig([credentialsId: 'kubernetes-config']){
+                    withKubeConfig([credentialsId: 'kubernetes-config', serverUrl: 'https://kubernetes.default.svc']){
                         sh '''
                             IMAGE_TAG="${GIT_COMMIT:0:7}"
                             # Vamos a buscar la imagen al repositorio, la imagen y su version.
-                            kubectl -n ${K8S_NAMESPACE} set image deployment/curso-contenedores curso-contenedores=${DH_REPO}:${IMAGE_TAG}
+                            kubectl -n ${K8S_NAMESPACE} set image deployment/curso-contenedores bootcamp-react=${DH_REPO}:${IMAGE_TAG}
                             # Comando para monitorear status de la actualizacion.
                             kubectl -n ${K8S_NAMESPACE} rollout status deployment/curso-contenedores
 
