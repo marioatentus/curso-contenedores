@@ -1,0 +1,65 @@
+# =====================================================================
+# 1) ServiceAccount: identidad que usarán pods o procesos ante la API
+# =====================================================================
+apiVersion: v1                          # API core, donde vive ServiceAccount.
+kind: ServiceAccount                    # Tipo de objeto: cuenta de servicio.
+metadata:
+  name: cmd-sa                          # Nombre de la cuenta de servicio.
+  namespace: curso-contenedores         # Namespace donde vive la cuenta.
+  labels:
+    app: curso-contenedores             # Etiqueta para agrupar y filtrar objetos.
+  annotations:
+    description: "ServiceAccount de ejemplo para practicar RBAC"   # Descripción informativa.
+---
+# Creacion de un token permanente.
+apiVersion: v1
+kind: Secret 
+metadata:
+  name: cmd-token
+  namespace: curso-contenedores
+  annotations:
+    kubernetes.io/service-account.name: cmd-sa      # A que cuenta de servicio aplica el secreto.
+type: kubernetes.io/service-account-token           # Secreto que guardara el token, asociado a la cuenta de servicio cmd-sa. El token no tiene expiracion.
+---
+
+# =====================================================================
+# 2) Role: conjunto de permisos válidos solo dentro de un namespace
+#    (un ClusterRole, en cambio, aplica a todo el clúster y no lleva namespace)
+# =====================================================================
+apiVersion: rbac.authorization.k8s.io/v1   # API de RBAC.
+kind: Role                                 # Rol con alcance de namespace (con R mayúscula).
+metadata:
+  name: developer-role                     # Nombre del rol; lo referencia el RoleBinding.
+  namespace: curso-contenedores            # Los permisos solo aplican en este namespace.
+  labels:
+    app: curso-contenedores                # Etiqueta para agrupar y filtrar objetos.
+  annotations:
+    description: "Role de ejemplo para un perfil de desarrollador"   # Descripción informativa.
+rules:                                     # Lista de reglas de permisos.
+  - apiGroups: [""]                        # "" = grupo core (APIVERSION v1 en kubectl api-resources).
+    resources: ["pods", "configmaps", "secrets"]   # Recursos del grupo core sobre los que aplica la regla.
+    verbs: ["get", "list", "delete"]       # Acciones permitidas: ver uno, listar y eliminar.
+  - apiGroups: ["apps"]                    # Grupo "apps", donde están los Deployments.
+    resources: ["deployments"]             # Recurso al que aplica la regla.
+    verbs: ["get", "list"]                 # Solo lectura: ver y listar.
+---
+# =====================================================================
+# 3) RoleBinding: asigna el Role a la ServiceAccount
+# =====================================================================
+apiVersion: rbac.authorization.k8s.io/v1   # API de RBAC.
+kind: RoleBinding                          # Vincula un Role con uno o más sujetos.
+metadata:
+  name: developer-role-binding             # Nombre del vínculo (corregido: developer).
+  namespace: curso-contenedores            # Debe ser el mismo namespace del Role.
+  labels:
+    app: curso-contenedores                # Etiqueta para agrupar y filtrar objetos.
+  annotations:
+    description: "Asigna developer-role al ServiceAccount cmd-sa"   # Descripción informativa.
+subjects:                                  # Quiénes reciben los permisos.
+  - kind: ServiceAccount                   # Tipo de sujeto (también puede ser User o Group).
+    name: cmd-sa                           # La cuenta definida arriba.
+    namespace: curso-contenedores          # Namespace de la cuenta (obligatorio para ServiceAccount).
+roleRef:                                   # Qué rol se asigna (no se puede cambiar después de crear el binding).
+  kind: Role                               # Tipo de rol: Role o ClusterRole.
+  name: developer-role                     # Nombre exacto del Role.
+  apiGroup: rbac.authorization.k8s.io      # Grupo de API del rol.

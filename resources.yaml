@@ -1,0 +1,55 @@
+apiVersion: v1                          # API core, donde vive ResourceQuota.
+kind: ResourceQuota           # Se asocia a un namespace.
+metadata:
+  name: curso-contenedores-quota        # Nombre de la cuota.
+  namespace: curso-contenedores         # Namespace al que se aplica la cuota.
+spec:
+  hard:                                 # Topes máximos para el total del namespace.
+    requests.cpu: "5000m"              # La suma de requests de CPU de todos los pods del namespace no puede superar este umbral. 5 CPUs.
+    requests.memory: "12Gi"             # La suma de requests de memoria no puede superar 12 GiB.
+    limits.cpu: "10000m"                # La suma de limits de CPU no puede superar 10 CPUs.
+    limits.memory: "20Gi"               # La suma de limits de memoria no puede superar 20 GiB.
+    count/pods: "15"                      # Cantidad máxima de pods activos en el namespace: 15.
+    count/services: 3                     # Cantidad máxima de Services en el namespace: 3.
+    count/configmaps: 5                   # Cantidad máxima de ConfigMaps en el namespace: 5.
+    count/secrets: 5                      # Cantidad máxima de Secrets en el namespace: 5.
+    count/ingresses.networking.k8s.io: 3  # Cantidad máxima de Ingress (grupo networking.k8s.io) en el namespace: 3.
+---
+apiVersion: autoscaling/v2                # API del autoscaler horizontal (versión v2).
+kind: HorizontalPodAutoscaler             # Ajusta automáticamente la cantidad de réplicas según métricas.
+metadata:
+  name: curso-contenedores-hpa            # Nombre del HPA.
+  namespace: curso-contenedores           # Namespace donde estara definido.
+spec:
+  scaleTargetRef:                         # Objeto que el HPA va a escalar.
+    apiVersion: apps/v1                   # API del objeto a escalar.
+    kind: Deployment                      # Tipo de objeto: Deployment.
+    name: curso-contenedores              # Nombre del Deployment a escalar.
+  minReplicas: 1                          # Mínimo de réplicas; el HPA controla el campo replicas del Deployment.
+  maxReplicas: 20                         # Máximo de réplicas; el HPA controla el campo replicas del Deployment.
+  metrics:                                # Métricas que se evalúan para escalar.
+    - type: Resource                      # Métrica de recurso del contenedor (CPU o memoria).
+      resource:
+        name: cpu                         # Recurso evaluado: CPU.
+        target:
+          type: Utilization               # Objetivo en porcentaje del request de CPU.
+          averageUtilization: 70          # Cuando se supere este umbral se activa autoscaling.
+    - type: Resource                      # Métrica de recurso del contenedor (CPU o memoria).
+      resource:
+        name: memory                      # Recurso evaluado: memoria.
+        target:
+          type: Utilization               # Objetivo en porcentaje del request de memoria.
+          averageUtilization: 80          # Cuando se supere este umbral se activa autoscaling.
+  behavior:                               # Reglas de velocidad de escalamiento.
+    scaleUp:                              # Reglas para aumentar réplicas.
+      stabilizationWindowSeconds: 0       # Ventana para comparar recomendaciones antes de escalar; 0 = sube de inmediato.
+      policies:
+        - type: Percent                   # Crecimiento gradual
+          value: 100                      # Si hay 2 pods, crecera 2 mas, quedando 4. Si se mantiene la condicion, crecera 4 mas, quedando en 8, y asi sucesivamente.
+          periodSeconds: 15               # Crece cada 15 segundos.
+    scaleDown:                            # Reglas para reducir réplicas.
+      stabilizationWindowSeconds: 0       # Ventana para comparar recomendaciones antes de escalar; 0 = baja de inmediato.
+      policies:
+        - type: Percent                   # Reducción gradual.
+          value: 50                       # Si hay 20 pods, bajara 10, quedando en 10. Si se mantiene la condicion, bajara 5 mas, quedando en 5, y asi sucesivamente.
+          periodSeconds: 15               # Reduce cada 15 segundos.
